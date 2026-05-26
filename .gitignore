@@ -3,3 +3,8 @@ data/
 __pycache__/
 .pytest_cache/
 *.pyc
+venv/
+.venv/
+*.egg-info/
+.DS_Store
+.coverage
