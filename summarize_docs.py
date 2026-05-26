@@ -8,7 +8,6 @@ Kräver:
     data/*.txt (genereras av extract_pdfs.py)
     claude CLI installerat och inloggat (Claude Code).
 """
-import sys
 from pathlib import Path
 
 DATA_DIR = Path(__file__).parent / "data"
