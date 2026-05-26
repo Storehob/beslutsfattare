@@ -8,7 +8,6 @@ Kräver:
     data/*.txt (genereras av extract_pdfs.py)
     claude CLI installerat och inloggat (Claude Code).
 """
-import subprocess
 import sys
 from pathlib import Path
 
@@ -35,7 +34,7 @@ def main():
     txt_files = sorted(DATA_DIR.glob("*.txt"))
     if not txt_files:
         print(f"❌ Inga .txt-filer hittades i {DATA_DIR}. Kör extract_pdfs.py först.")
-        sys.exit(1)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
