@@ -4,11 +4,12 @@ from pathlib import Path
 import pytest
 
 
+# ── load_documents ─────────────────────────────────────────────────────────────
+
 def test_load_documents_returns_combined_text(tmp_path):
     """load_documents ska läsa alla .txt-filer och returnera deras sammanfogade innehåll."""
     from beslutsfattare import load_documents
 
-    # Skapa testfiler
     (tmp_path / "doc1.txt").write_text("Innehåll ett", encoding="utf-8")
     (tmp_path / "doc2.txt").write_text("Innehåll två", encoding="utf-8")
 
@@ -37,70 +38,56 @@ def test_load_documents_raises_if_no_files(tmp_path):
         load_documents(tmp_path)
 
 
-def test_query_beslutsfattare_calls_claude(mock_client):
-    """query_beslutsfattare ska anropa Claude och returnera svarstexten."""
-    from beslutsfattare import query_beslutsfattare
+# ── query_beslutsfattare ────────────────────────────────────────────────────────
 
-    mock_response = MagicMock()
-    mock_response.content = [MagicMock(text="👤 Beslutsfattare: Prefekt")]
-    mock_client.messages.create.return_value = mock_response
+def test_query_beslutsfattare_returns_claude_output():
+    """query_beslutsfattare ska returnera stdout från claude -p."""
+    with patch("beslutsfattare.subprocess.run") as mock_run:
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout="👤 Beslutsfattare: Prefekt\n", stderr=""
+        )
+        from beslutsfattare import query_beslutsfattare
 
-    result = query_beslutsfattare(mock_client, "Dokument text här", "Vem anställer postdoktor?")
+        result = query_beslutsfattare("Dokument text här", "Vem anställer postdoktor?")
 
-    assert "Prefekt" in result
-    mock_client.messages.create.assert_called_once()
-
-
-def test_query_beslutsfattare_uses_correct_model(mock_client):
-    """query_beslutsfattare ska använda claude-haiku-4-5-20251001."""
-    from beslutsfattare import query_beslutsfattare, MODEL
-
-    mock_response = MagicMock()
-    mock_response.content = [MagicMock(text="Svar")]
-    mock_client.messages.create.return_value = mock_response
-
-    query_beslutsfattare(mock_client, "Dokument", "Fråga?")
-
-    call_kwargs = mock_client.messages.create.call_args.kwargs
-    assert call_kwargs["model"] == MODEL
+        assert "Prefekt" in result
+        mock_run.assert_called_once()
 
 
-def test_query_beslutsfattare_uses_cache_control(mock_client):
-    """query_beslutsfattare ska använda cache_control på dokumenttexten."""
-    from beslutsfattare import query_beslutsfattare
+def test_query_beslutsfattare_uses_claude_cli():
+    """query_beslutsfattare ska anropa 'claude -p'."""
+    with patch("beslutsfattare.subprocess.run") as mock_run:
+        mock_run.return_value = MagicMock(returncode=0, stdout="Svar", stderr="")
+        from beslutsfattare import query_beslutsfattare
 
-    mock_response = MagicMock()
-    mock_response.content = [MagicMock(text="Svar")]
-    mock_client.messages.create.return_value = mock_response
+        query_beslutsfattare("Dokument", "Fråga?")
 
-    query_beslutsfattare(mock_client, "Dokument", "Fråga?")
-
-    call_kwargs = mock_client.messages.create.call_args.kwargs
-    system_blocks = call_kwargs["system"]
-    # Kontrollera att minst ett block har cache_control
-    has_cache = any(
-        block.get("cache_control") == {"type": "ephemeral"}
-        for block in system_blocks
-        if isinstance(block, dict)
-    )
-    assert has_cache, "Dokumenttexten ska ha cache_control ephemeral"
+        cmd = mock_run.call_args.args[0]
+        assert cmd[0] == "claude"
+        assert "-p" in cmd
 
 
-def test_query_beslutsfattare_passes_question_as_user_message(mock_client):
-    """query_beslutsfattare ska skicka frågan som user-meddelande."""
-    from beslutsfattare import query_beslutsfattare
+def test_query_beslutsfattare_passes_documents_and_question_in_stdin():
+    """query_beslutsfattare ska skicka dokumenttext och fråga via stdin."""
+    with patch("beslutsfattare.subprocess.run") as mock_run:
+        mock_run.return_value = MagicMock(returncode=0, stdout="Svar", stderr="")
+        from beslutsfattare import query_beslutsfattare
 
-    mock_response = MagicMock()
-    mock_response.content = [MagicMock(text="Svar")]
-    mock_client.messages.create.return_value = mock_response
+        query_beslutsfattare("Mina dokument", "Min fråga?")
 
-    query_beslutsfattare(mock_client, "Dokument", "Vem anställer postdoktor?")
-
-    call_kwargs = mock_client.messages.create.call_args.kwargs
-    messages = call_kwargs["messages"]
-    assert messages[0]["content"] == "Vem anställer postdoktor?"
+        stdin_input = mock_run.call_args.kwargs["input"]
+        assert "Mina dokument" in stdin_input
+        assert "Min fråga?" in stdin_input
 
 
-@pytest.fixture
-def mock_client():
-    return MagicMock()
+def test_query_beslutsfattare_returns_error_message_on_failure():
+    """query_beslutsfattare ska returnera ett felmeddelande om claude returnerar felkod."""
+    with patch("beslutsfattare.subprocess.run") as mock_run:
+        mock_run.return_value = MagicMock(
+            returncode=1, stdout="", stderr="claude: command not found"
+        )
+        from beslutsfattare import query_beslutsfattare
+
+        result = query_beslutsfattare("Dokument", "Fråga?")
+
+        assert "Fel" in result

@@ -5,15 +5,12 @@ Användning:
     python beslutsfattare.py
 
 Kräver:
-    ANTHROPIC_API_KEY i .env eller miljövariabel.
+    claude CLI installerat och inloggat (Claude Code).
     Textfiler i data/ (genereras av extract_pdfs.py).
 """
+import subprocess
 from pathlib import Path
-from dotenv import load_dotenv
-import anthropic
-import os
 
-MODEL = "claude-haiku-4-5-20251001"
 DATA_DIR = Path(__file__).parent / "data"
 
 SYSTEM_PROMPT = """Du är expert på KTH:s och SCI:s delegationsordningar.
@@ -47,37 +44,21 @@ def load_documents(data_dir: Path) -> str:
     return "\n\n".join(parts)
 
 
-def query_beslutsfattare(client: anthropic.Anthropic, documents_text: str, question: str) -> str:
-    """Skickar frågan till Claude med dokumenten som cachad kontext. Returnerar svaret."""
-    response = client.messages.create(
-        model=MODEL,
-        max_tokens=1024,
-        system=[
-            {
-                "type": "text",
-                "text": SYSTEM_PROMPT,
-            },
-            {
-                "type": "text",
-                "text": documents_text,
-                "cache_control": {"type": "ephemeral"},
-            },
-        ],
-        messages=[{"role": "user", "content": question}],
+def query_beslutsfattare(documents_text: str, question: str) -> str:
+    """Anropar claude -p med dokumenten och frågan via stdin. Returnerar svaret."""
+    stdin_text = f"{SYSTEM_PROMPT}\n\n{documents_text}\n\nFRÅGA: {question}"
+    result = subprocess.run(
+        ["claude", "-p", "--dangerously-skip-permissions"],
+        input=stdin_text,
+        capture_output=True,
+        text=True,
     )
-    if not response.content:
-        return "Inget svar mottaget från Claude."
-    return response.content[0].text
+    if result.returncode != 0:
+        return f"Fel vid anrop till Claude: {result.stderr.strip() or 'okänt fel'}"
+    return result.stdout.strip()
 
 
 def main():
-    load_dotenv()
-    api_key = os.getenv("ANTHROPIC_API_KEY")
-    if not api_key:
-        print("❌ Saknar ANTHROPIC_API_KEY. Skapa en .env-fil med din nyckel.")
-        print("   Se .env.example för format.")
-        raise SystemExit(1)
-
     print("📋 Läser delegationsordningar ...", end=" ", flush=True)
     try:
         documents_text = load_documents(DATA_DIR)
@@ -85,8 +66,6 @@ def main():
         print(f"\n❌ {e}")
         raise SystemExit(1)
     print("✓\n")
-
-    client = anthropic.Anthropic(api_key=api_key)
 
     print("📋 Beslutsfattare – KTH/SCI delegationsordning")
     print("   Skriv din fråga. 'avsluta' för att stänga.\n")
@@ -105,7 +84,7 @@ def main():
             break
 
         print()
-        answer = query_beslutsfattare(client, documents_text, question)
+        answer = query_beslutsfattare(documents_text, question)
         print(answer)
         print()
 
