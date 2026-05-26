@@ -58,6 +58,17 @@ def main():
         print(f"❌ Inga .txt-filer hittades i {DATA_DIR}. Kör extract_pdfs.py först.")
         raise SystemExit(1)
 
+    for path in txt_files:
+        print(f"📄 Sammanfattar {path.name} ...", end=" ", flush=True)
+        try:
+            summary = summarize_document(path)
+            write_atomic(path, summary)
+            print("✓")
+        except RuntimeError as e:
+            print(f"\n⚠️  Misslyckades ({e}) – hoppar över.")
+
+    print("\n✓ Klar. Starta beslutsfattare.py för att ställa frågor.")
+
 
 if __name__ == "__main__":
     main()

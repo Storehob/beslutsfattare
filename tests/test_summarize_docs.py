@@ -72,3 +72,42 @@ def test_write_atomic_leaves_no_tmp_file(tmp_path):
     target = tmp_path / "output.txt"
     summarize_docs.write_atomic(target, "content")
     assert not (tmp_path / "output.tmp").exists()
+
+
+def test_main_overwrites_txt_with_summary(tmp_path):
+    """main() overwrites each .txt file with the claude-generated summary."""
+    doc = tmp_path / "delegationsordning-kth.txt"
+    doc.write_text("raw text", encoding="utf-8")
+
+    mock_result = MagicMock()
+    mock_result.returncode = 0
+    mock_result.stdout = "BESLUT: Anställning\nBESLUTSFATTARE: Rektor"
+
+    with patch("summarize_docs.DATA_DIR", tmp_path):
+        with patch("summarize_docs.subprocess.run", return_value=mock_result):
+            summarize_docs.main()
+
+    assert doc.read_text(encoding="utf-8") == "BESLUT: Anställning\nBESLUTSFATTARE: Rektor"
+
+
+def test_main_skips_failed_document_and_continues(tmp_path):
+    """main() skips a document whose subprocess call fails without crashing."""
+    doc1 = tmp_path / "aaa.txt"
+    doc2 = tmp_path / "bbb.txt"
+    doc1.write_text("content 1", encoding="utf-8")
+    doc2.write_text("content 2", encoding="utf-8")
+
+    fail_result = MagicMock()
+    fail_result.returncode = 1
+    fail_result.stderr = "connection error"
+
+    success_result = MagicMock()
+    success_result.returncode = 0
+    success_result.stdout = "BESLUT: OK"
+
+    with patch("summarize_docs.DATA_DIR", tmp_path):
+        with patch("summarize_docs.subprocess.run", side_effect=[fail_result, success_result]):
+            summarize_docs.main()  # must not raise
+
+    assert doc1.read_text(encoding="utf-8") == "content 1"  # unchanged
+    assert doc2.read_text(encoding="utf-8") == "BESLUT: OK"  # updated
