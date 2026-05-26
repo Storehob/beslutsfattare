@@ -45,6 +45,13 @@ def summarize_document(path: Path) -> str:
     return result.stdout.strip()
 
 
+def write_atomic(path: Path, content: str) -> None:
+    """Skriver content till path atomärt via en temporär fil."""
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.rename(path)
+
+
 def main():
     txt_files = sorted(DATA_DIR.glob("*.txt"))
     if not txt_files:

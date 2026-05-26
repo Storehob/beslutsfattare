@@ -58,3 +58,17 @@ def test_summarize_document_raises_on_failure(tmp_path):
     with patch("summarize_docs.subprocess.run", return_value=mock_result):
         with pytest.raises(RuntimeError, match="claude: command not found"):
             summarize_docs.summarize_document(doc)
+
+
+def test_write_atomic_writes_correct_content(tmp_path):
+    """write_atomic() writes the given content to the target path."""
+    target = tmp_path / "output.txt"
+    summarize_docs.write_atomic(target, "BESLUT: Test\nBESLUTSFATTARE: Rektor")
+    assert target.read_text(encoding="utf-8") == "BESLUT: Test\nBESLUTSFATTARE: Rektor"
+
+
+def test_write_atomic_leaves_no_tmp_file(tmp_path):
+    """write_atomic() leaves no .tmp file after a successful write."""
+    target = tmp_path / "output.txt"
+    summarize_docs.write_atomic(target, "content")
+    assert not (tmp_path / "output.tmp").exists()
