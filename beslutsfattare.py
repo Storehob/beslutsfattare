@@ -65,6 +65,8 @@ def query_beslutsfattare(client: anthropic.Anthropic, documents_text: str, quest
         ],
         messages=[{"role": "user", "content": question}],
     )
+    if not response.content:
+        return "Inget svar mottaget från Claude."
     return response.content[0].text
 
 

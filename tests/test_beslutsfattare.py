@@ -53,7 +53,7 @@ def test_query_beslutsfattare_calls_claude(mock_client):
 
 def test_query_beslutsfattare_uses_correct_model(mock_client):
     """query_beslutsfattare ska använda claude-haiku-4-5-20251001."""
-    from beslutsfattare import query_beslutsfattare
+    from beslutsfattare import query_beslutsfattare, MODEL
 
     mock_response = MagicMock()
     mock_response.content = [MagicMock(text="Svar")]
@@ -62,7 +62,7 @@ def test_query_beslutsfattare_uses_correct_model(mock_client):
     query_beslutsfattare(mock_client, "Dokument", "Fråga?")
 
     call_kwargs = mock_client.messages.create.call_args.kwargs
-    assert call_kwargs["model"] == "claude-haiku-4-5-20251001"
+    assert call_kwargs["model"] == MODEL
 
 
 def test_query_beslutsfattare_uses_cache_control(mock_client):
@@ -84,6 +84,21 @@ def test_query_beslutsfattare_uses_cache_control(mock_client):
         if isinstance(block, dict)
     )
     assert has_cache, "Dokumenttexten ska ha cache_control ephemeral"
+
+
+def test_query_beslutsfattare_passes_question_as_user_message(mock_client):
+    """query_beslutsfattare ska skicka frågan som user-meddelande."""
+    from beslutsfattare import query_beslutsfattare
+
+    mock_response = MagicMock()
+    mock_response.content = [MagicMock(text="Svar")]
+    mock_client.messages.create.return_value = mock_response
+
+    query_beslutsfattare(mock_client, "Dokument", "Vem anställer postdoktor?")
+
+    call_kwargs = mock_client.messages.create.call_args.kwargs
+    messages = call_kwargs["messages"]
+    assert messages[0]["content"] == "Vem anställer postdoktor?"
 
 
 @pytest.fixture
