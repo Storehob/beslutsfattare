@@ -8,6 +8,7 @@ Kräver:
     data/*.txt (genereras av extract_pdfs.py)
     claude CLI installerat och inloggat (Claude Code).
 """
+import subprocess
 from pathlib import Path
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -27,6 +28,21 @@ Regler:
 - Skriv på svenska.
 - Separera varje block med en tom rad.
 - Skriv ingenting utanför blocken."""
+
+
+def summarize_document(path: Path) -> str:
+    """Anropar claude -p för att sammanfatta ett dokument. Returnerar sammanfattningen."""
+    raw_text = path.read_text(encoding="utf-8")
+    stdin_text = f"{SUMMARIZE_PROMPT}\n\n=== {path.name} ===\n{raw_text}"
+    result = subprocess.run(
+        ["claude", "-p", "--dangerously-skip-permissions"],
+        input=stdin_text,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or "okänt fel")
+    return result.stdout.strip()
 
 
 def main():
